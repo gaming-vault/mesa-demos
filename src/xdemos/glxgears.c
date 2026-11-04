@@ -19,6 +19,7 @@
 #include <X11/Xatom.h>
 #include <X11/Xlib.h>
 #include <X11/keysym.h>
+#include <X11/extensions/sync.h>
 #include <GL/gl.h>
 #include <GL/glx.h>
 #include <GL/glxext.h>
@@ -75,6 +76,13 @@ current_time(void)
 #define NOP  0
 #define EXIT 1
 #define DRAW 2
+
+/** X Sync Handlers */
+static Atom net_wm_sync_request;
+static Atom wm_delete_window;
+static XSyncCounter sync_counter;
+static XSyncValue sync_value;
+static Bool sync_pending = False;
 
 static GLfloat view_rotx = 20.0, view_roty = 30.0, view_rotz = 0.0;
 static GLint gear1, gear2, gear3;
@@ -323,6 +331,12 @@ draw_frame(Display *dpy, Window win)
 
    draw_gears();
    glXSwapBuffers(dpy, win);
+
+   if (sync_pending) {
+      XSyncSetCounter(dpy, sync_counter, sync_value);
+      XFlush(dpy);
+      sync_pending = False;
+   }
 
    frames++;
 
@@ -684,6 +698,35 @@ setup_vsync(Display *dpy, GLXDrawable drawable)
    }
 }
 
+/* setup sync for resizing */
+static void
+setup_sync(Display *dpy, Window win)
+{
+   int ev_base, err_base, major, minor;
+   if (!XSyncQueryExtension(dpy, &ev_base, &err_base) ||
+       !XSyncInitialize(dpy, &major, &minor))
+      {
+         printf("X Sync Extension not Present.\n");
+         return;
+      }
+
+   XSyncValue zero;
+   XSyncIntToValue(&zero, 0);
+   sync_counter = XSyncCreateCounter(dpy, zero);
+
+   wm_delete_window = XInternAtom(dpy, "WM_DELETE_WINDOW", False);
+   Atom counter_prop = XInternAtom(dpy, "_NET_WM_SYNC_REQUEST_COUNTER", False);
+   XChangeProperty(dpy, win, counter_prop, XA_CARDINAL, 32, PropModeReplace,
+                   (unsigned char *)&sync_counter, 1);
+
+   net_wm_sync_request = XInternAtom(dpy, "_NET_WM_SYNC_REQUEST", False);
+   Atom protocols[] = {
+      wm_delete_window,
+      net_wm_sync_request,
+   };
+   XSetWMProtocols(dpy, win, protocols, 2);
+}
+
 /**
  * Handle one X event.
  * \return NOP, EXIT or DRAW
@@ -730,6 +773,17 @@ handle_event(Display *dpy, Window win, XEvent *event)
          }
          return DRAW;
       }
+   case ClientMessage:
+      if ((Atom)event->xclient.data.l[0] == net_wm_sync_request) {
+         XSyncIntsToValue(&sync_value,
+                          (unsigned int)event->xclient.data.l[2],  /* low 32  */
+                          (int)event->xclient.data.l[3]);          /* high 32 */
+         sync_pending = True;
+      }
+      else if ((Atom)event->xclient.data.l[0] == wm_delete_window) {
+         return EXIT;
+      }
+      break;
    }
    return NOP;
 }
@@ -841,6 +895,7 @@ main(int argc, char *argv[])
    }
 
    make_window(dpy, "glxgears", x, y, winWidth, winHeight, &win, &ctx, &visId);
+   setup_sync(dpy, win);
    XMapWindow(dpy, win);
    glXMakeCurrent(dpy, win, ctx);
    setup_vsync(dpy, win);
