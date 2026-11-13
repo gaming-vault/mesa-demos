@@ -561,12 +561,12 @@ make_window(Display *dpy, const char *name,
    }
 
    /* window attributes */
-   attr.background_pixel = 0;
+   attr.background_pixmap = None;
    attr.border_pixel = 0;
    attr.colormap = XCreateColormap(dpy, root, visinfo->visual, AllocNone);
    attr.event_mask = StructureNotifyMask | ExposureMask | KeyPressMask;
    /* XXX this is a bad way to get a borderless window! */
-   mask = CWBackPixel | CWBorderPixel | CWColormap | CWEventMask;
+   mask = CWBackPixmap | CWBorderPixel | CWColormap | CWEventMask;
 
    win = XCreateWindow(dpy, root, x, y, width, height,
                        0, visinfo->depth, InputOutput,
