@@ -223,11 +223,11 @@ seat_capabilities(void *data, struct wl_seat *seat,
                   enum wl_seat_capability caps)
 {
    struct display *d = data;
-   if (caps & WL_SEAT_CAPABILITY_KEYBOARD) {
+   if ((caps & WL_SEAT_CAPABILITY_KEYBOARD) && !d->seat.keyboard) {
       d->seat.keyboard = wl_seat_get_keyboard(seat);
       wl_keyboard_add_listener(d->seat.keyboard, &keyboard_listener, data);
       d->seat.key_repeat_fd = timerfd_create(CLOCK_MONOTONIC, TFD_CLOEXEC | TFD_NONBLOCK);
-   } else if (!(caps & WL_SEAT_CAPABILITY_KEYBOARD)) {
+   } else if (!(caps & WL_SEAT_CAPABILITY_KEYBOARD) && d->seat.keyboard) {
       wl_keyboard_destroy(d->seat.keyboard);
       d->seat.keyboard = NULL;
    }
