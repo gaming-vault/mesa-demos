@@ -161,6 +161,14 @@ if cc.check_header('sys/time.h')
   add_project_arguments('-DHAVE_SYS_TIME_H', language: 'c')
 endif
 
+if cc.has_function('aligned_alloc', prefix: '#include <stdlib.h>')
+  add_project_arguments('-DHAVE_ALIGNED_ALLOC', language: 'c')
+endif
+
+if cc.has_function('posix_memalign', prefix: '#include <stdlib.h>')
+  add_project_arguments('-DHAVE_POSIX_MEMALIGN', language: 'c')
+endif
+
 if ['linux', 'cygwin', 'gnu', 'freebsd', 'gnu/kfreebsd', 'haiku', 'android'].contains(
   host_machine.system(),
 )

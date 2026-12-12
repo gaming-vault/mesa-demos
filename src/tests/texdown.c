@@ -159,8 +159,13 @@ MeasureDownloadRate(void)
 
 #ifdef _WIN32
    texImage = (GLubyte *) _aligned_malloc(bytes, ALIGN);
-#else
+#elif defined(HAVE_ALIGNED_ALLOC)
    texImage = (GLubyte *) aligned_alloc(ALIGN, bytes);
+#elif defined(HAVE_POSIX_MEMALIGN)
+   if (posix_memalign((void **) &texImage, ALIGN, bytes) != 0)
+      texImage = NULL;
+#else
+#error "No aligned allocator available"
 #endif
    if (!texImage) {
       DownloadRate = 0.0;
