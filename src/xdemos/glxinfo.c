@@ -555,7 +555,10 @@ print_screen_info(Display *dpy, int scrnum,
 
       CheckError(__LINE__);
 
-      if (GLAD_GL_VERSION_3_0) {
+      /* gladLoadGL() parses "OpenGL ES 3.2" as version 3.2, so GLAD_GL_VERSION_* holds the ES version here.
+       * ES has GL_CONTEXT_FLAGS from 3.2 on and has no GL_CONTEXT_PROFILE_MASK.
+       */
+      if (es2Profile ? GLAD_GL_VERSION_3_2 : GLAD_GL_VERSION_3_0) {
          GLint flags;
          glGetIntegerv(GL_CONTEXT_FLAGS, &flags);
          printf("%s context flags: %s\n", oglstring, context_flags_string(flags));
@@ -563,7 +566,7 @@ print_screen_info(Display *dpy, int scrnum,
 
       CheckError(__LINE__);
 
-      if (GLAD_GL_VERSION_3_2) {
+      if (!es2Profile && GLAD_GL_VERSION_3_2) {
          GLint mask;
          glGetIntegerv(GL_CONTEXT_PROFILE_MASK, &mask);
          printf("%s profile mask: %s\n", oglstring, profile_mask_string(mask));
